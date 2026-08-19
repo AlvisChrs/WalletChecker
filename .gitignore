@@ -1,0 +1,29 @@
+# Data file - berisi transaksi & budget pribadi, tidak perlu di-upload ke GitHub
+data.json
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+*.pyc
+
+# Virtual environments
+venv/
+env/
+.venv/
+.env/
+
+# Environment variables
+.env
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Scratch/test files
+scratch/

@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WalletChecker - Personal Budget & Expense Tracker</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="header">
+            <div class="logo">
+                <div class="logo-icon">
+                    <i class="fa-solid fa-wallet"></i>
+                </div>
+                <div>
+                    <h1>WalletChecker</h1>
+                    <p class="subtitle">Personal Budget & Expense Tracker</p>
+                </div>
+            </div>
+            
+            <div class="month-picker-container">
+                <label for="monthSelect"><i class="fa-regular fa-calendar-days"></i> Periode:</label>
+                <input type="month" id="monthSelect" class="month-input">
+            </div>
+        </header>
+
+        <!-- Warning Alert Banner Container -->
+        <div id="alertBannerContainer" class="alert-container"></div>
+
+        <!-- Summary Cards -->
+        <section class="summary-cards">
+            <div class="card summary-card income-card">
+                <div class="card-icon">
+                    <i class="fa-solid fa-arrow-trend-up"></i>
+                </div>
+                <div class="card-info">
+                    <span class="card-label">Total Pemasukan</span>
+                    <h2 id="totalIncome" class="card-value">Rp 0</h2>
+                </div>
+            </div>
+
+            <div class="card summary-card expense-card">
+                <div class="card-icon">
+                    <i class="fa-solid fa-arrow-trend-down"></i>
+                </div>
+                <div class="card-info">
+                    <span class="card-label">Total Pengeluaran</span>
+                    <h2 id="totalExpense" class="card-value">Rp 0</h2>
+                </div>
+            </div>
+
+            <div class="card summary-card balance-card">
+                <div class="card-icon">
+                    <i class="fa-solid fa-scale-balanced"></i>
+                </div>
+                <div class="card-info">
+                    <span class="card-label">Sisa Saldo</span>
+                    <h2 id="balance" class="card-value">Rp 0</h2>
+                </div>
+            </div>
+        </section>
+
+        <!-- Dashboard Main Grid -->
+        <div class="dashboard-grid">
+            <!-- Left Column: Chart & Budget Limits -->
+            <div class="dashboard-left">
+                <!-- Donut Chart Card -->
+                <div class="card chart-card">
+                    <div class="card-header">
+                        <h3><i class="fa-solid fa-chart-pie"></i> Pengeluaran per Kategori</h3>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="categoryChart"></canvas>
+                        <div id="noChartData" class="no-data-msg hidden">
+                            <i class="fa-solid fa-folder-open"></i>
+                            <p>Belum ada pengeluaran di bulan ini</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Budget Limits Section -->
+                <div class="card budget-card">
+                    <div class="card-header">
+                        <h3><i class="fa-solid fa-bullseye"></i> Budget & Limit Kategori</h3>
+                        <button id="openBudgetModalBtn" class="btn btn-secondary btn-sm">
+                            <i class="fa-solid fa-pen-to-square"></i> Atur Limit
+                        </button>
+                    </div>
+                    <div id="budgetList" class="budget-list">
+                        <!-- Dynamic Budget Items loaded via JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Add Transaction Form & Transaction History -->
+            <div class="dashboard-right">
+                <!-- Add Transaction Card -->
+                <div class="card form-card">
+                    <div class="card-header">
+                        <h3><i class="fa-solid fa-circle-plus"></i> Catat Transaksi Baru</h3>
+                    </div>
+                    <form id="transactionForm">
+                        <div class="type-selector">
+                            <button type="button" class="type-btn active expense-btn" data-type="expense">
+                                <i class="fa-solid fa-minus"></i> Pengeluaran
+                            </button>
+                            <button type="button" class="type-btn income-btn" data-type="income">
+                                <i class="fa-solid fa-plus"></i> Pemasukan
+                            </button>
+                        </div>
+
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label for="txAmount">Jumlah (Rp) <span class="required">*</span></label>
+                                <div class="input-prefix">
+                                    <span>Rp</span>
+                                    <input type="number" id="txAmount" placeholder="0" min="1" step="any" required>
+                                </div>
+                            </div>
+
+                            <div class="form-group" id="categoryGroup">
+                                <label for="txCategory">Kategori <span class="required">*</span></label>
+                                <select id="txCategory" class="form-select">
+                                    <!-- Dynamic Options -->
+                                </select>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="txDate">Tanggal <span class="required">*</span></label>
+                                <input type="date" id="txDate" class="form-input" required>
+                            </div>
+
+                            <div class="form-group full-width">
+                                <label for="txNote">Catatan / Keterangan (Opsional)</label>
+                                <input type="text" id="txNote" class="form-input" placeholder="misal: Beli makan siang / Gaji Agustus">
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary btn-block">
+                            <i class="fa-solid fa-paper-plane"></i> Simpan Transaksi
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Transaction History Card -->
+                <div class="card history-card">
+                    <div class="card-header">
+                        <h3><i class="fa-solid fa-clock-rotate-left"></i> Riwayat Transaksi</h3>
+                        <span id="txCountBadge" class="badge badge-neutral">0 Transaksi</span>
+                    </div>
+
+                    <div class="history-list-container">
+                        <div id="txList" class="history-list">
+                            <!-- Dynamic list items -->
+                        </div>
+                        <div id="noTxMsg" class="no-data-msg hidden">
+                            <i class="fa-solid fa-receipt"></i>
+                            <p>Belum ada riwayat transaksi pada periode ini.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Edit Budget Limits -->
+    <div id="budgetModal" class="modal-overlay hidden">
+        <div class="modal">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-sliders"></i> Pengaturan Limit Budget Per Kategori</h3>
+                <button id="closeBudgetModalBtn" class="close-btn">&times;</button>
+            </div>
+            <form id="budgetForm">
+                <div id="modalBudgetInputs" class="modal-body">
+                    <!-- Dynamic inputs per category -->
+                </div>
+                <div class="modal-footer">
+                    <button type="button" id="cancelBudgetBtn" class="btn btn-secondary">Batal</button>
+                    <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Custom JS -->
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
