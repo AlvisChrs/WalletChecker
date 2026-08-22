@@ -43,7 +43,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Init
     monthSelect.value = currentMonth;
-    txDateInput.value = new Date().toISOString().slice(0, 10);
+    const _now = new Date();
+    txDateInput.value = `${_now.getFullYear()}-${String(_now.getMonth()+1).padStart(2,'0')}-${String(_now.getDate()).padStart(2,'0')}`;
     
     initApp();
 
@@ -86,10 +87,15 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     async function refreshDashboard() {
-        await Promise.all([
-            fetchSummary(),
-            fetchTransactions()
-        ]);
+        showLoading();
+        try {
+            await Promise.all([
+                fetchSummary(),
+                fetchTransactions()
+            ]);
+        } finally {
+            hideLoading();
+        }
     }
 
     // Helper: Format Currency (IDR)
@@ -101,16 +107,71 @@ document.addEventListener('DOMContentLoaded', () => {
         }).format(amount);
     }
 
-    // Helper: Format Date
+    // Helper: Format Date (parse as local to prevent UTC timezone shift)
     function formatDate(dateStr) {
         if (!dateStr) return '';
-        const date = new Date(dateStr);
+        const [year, month, day] = dateStr.split('-').map(Number);
+        const date = new Date(year, month - 1, day);
         return date.toLocaleDateString('id-ID', {
             day: 'numeric',
             month: 'short',
             year: 'numeric'
         });
     }
+
+    // ─── UI Helper Functions ──────────────────────────────────────
+
+    // Show Toast Notification
+    function showToast(message, type = 'info', duration = 3500) {
+        const container = document.getElementById('toastContainer');
+        const icons = { success: 'fa-circle-check', error: 'fa-circle-xmark', info: 'fa-circle-info' };
+        const toast = document.createElement('div');
+        toast.className = `toast ${type}`;
+        toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info}"></i><span>${message}</span>`;
+        container.appendChild(toast);
+        setTimeout(() => {
+            toast.classList.add('fade-out');
+            toast.addEventListener('animationend', () => toast.remove(), { once: true });
+        }, duration);
+    }
+
+    // Show / Hide Loading Overlay
+    function showLoading() {
+        document.getElementById('loadingOverlay').classList.remove('hidden');
+    }
+    function hideLoading() {
+        document.getElementById('loadingOverlay').classList.add('hidden');
+    }
+
+    // Custom Confirm Dialog (returns Promise<boolean>)
+    function showConfirm(message) {
+        return new Promise((resolve) => {
+            const modal   = document.getElementById('confirmModal');
+            const msgEl   = document.getElementById('confirmMessage');
+            const okBtn   = document.getElementById('confirmOkBtn');
+            const cancelBtn = document.getElementById('confirmCancelBtn');
+
+            msgEl.textContent = message;
+            modal.classList.remove('hidden');
+
+            function close(result) {
+                modal.classList.add('hidden');
+                okBtn.removeEventListener('click', handleOk);
+                cancelBtn.removeEventListener('click', handleCancel);
+                modal.removeEventListener('click', handleOverlay);
+                resolve(result);
+            }
+            function handleOk()      { close(true);  }
+            function handleCancel()  { close(false); }
+            function handleOverlay(e) { if (e.target === modal) close(false); }
+
+            okBtn.addEventListener('click', handleOk);
+            cancelBtn.addEventListener('click', handleCancel);
+            modal.addEventListener('click', handleOverlay);
+        });
+    }
+
+    // ─────────────────────────────────────────────────────────────
 
     // 1. Fetch Categories
     async function loadCategories() {
@@ -354,7 +415,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const amount = parseFloat(txAmountInput.value);
         if (isNaN(amount) || amount <= 0) {
-            alert('Masukkan jumlah transaksi yang valid!');
+            showToast('Masukkan jumlah transaksi yang valid!', 'error');
             return;
         }
 
@@ -374,13 +435,13 @@ document.addEventListener('DOMContentLoaded', () => {
             });
 
             if (res.ok) {
-                // Reset form input amount & note
                 txAmountInput.value = '';
                 txNoteInput.value = '';
+                showToast('Transaksi berhasil disimpan!', 'success');
                 await refreshDashboard();
             } else {
                 const errData = await res.json();
-                alert(errData.error || 'Gagal menambah transaksi');
+                showToast(errData.error || 'Gagal menambah transaksi', 'error');
             }
         } catch (err) {
             console.error('Error saat menambah transaksi:', err);
@@ -389,7 +450,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Global Delete Handler
     window.deleteTx = async function(txId) {
-        if (!confirm('Apakah Anda yakin ingin menghapus transaksi ini?')) return;
+        const confirmed = await showConfirm('Apakah Anda yakin ingin menghapus transaksi ini? Tindakan ini tidak dapat dibatalkan.');
+        if (!confirmed) return;
 
         try {
             const res = await fetch(`/api/transactions/${txId}`, {
@@ -397,9 +459,10 @@ document.addEventListener('DOMContentLoaded', () => {
             });
 
             if (res.ok) {
+                showToast('Transaksi berhasil dihapus.', 'success');
                 await refreshDashboard();
             } else {
-                alert('Gagal menghapus transaksi.');
+                showToast('Gagal menghapus transaksi.', 'error');
             }
         } catch (err) {
             console.error('Error hapus transaksi:', err);
@@ -451,9 +514,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (res.ok) {
                 closeBudgetModal();
+                showToast('Limit budget berhasil disimpan!', 'success');
                 await refreshDashboard();
             } else {
-                alert('Gagal menyimpan limit budget.');
+                showToast('Gagal menyimpan limit budget.', 'error');
             }
         } catch (err) {
             console.error('Error simpan budget:', err);
